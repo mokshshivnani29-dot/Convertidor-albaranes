@@ -279,6 +279,21 @@ main{padding:20px 0 120px}
     <p class="mut small">Se añade una línea con el importe en negativo y se recalculan los totales.</p></div>
   <div class="ft"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="abOk">Añadir abono</button></div>
 </div></div>
+<div class="dlg" id="dSug" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="sgT">
+  <h3 id="sgT">Añadir artículo de la observación</h3>
+  <div class="bd">
+    <p class="mut small" id="sgCtx" style="margin-top:0"></p>
+    <div class="g">
+      <div class="f"><label for="sgCode">Cód. artículo</label><input id="sgCode" maxlength="25" style="text-transform:uppercase"></div>
+      <div class="f"><label for="sgQty">Unidades</label><input id="sgQty" inputmode="decimal"></div>
+      <div class="f w2"><label for="sgCpt">Concepto</label><input id="sgCpt" maxlength="62" style="text-transform:uppercase"></div>
+      <div class="f"><label for="sgPr">Precio unitario (€)</label><input id="sgPr" inputmode="decimal" placeholder="Obligatorio"></div>
+    </div>
+    <p class="small" style="margin:12px 0 4px;font-weight:600">Parecidos en el catálogo</p>
+    <ul class="res" id="sgRes"></ul>
+  </div>
+  <div class="ft"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="sgOk">Añadir al albarán</button></div>
+</div></div>
 <div class="dlg" id="dPrev" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pvT">
   <h3 id="pvT">Vista previa</h3>
   <div class="bd" style="padding:0"><div class="pv" id="pvPages"></div></div>
@@ -563,7 +578,7 @@ function renderAlerts(){
   for(const w of WARN){if(w.t==='nocat')h.push(`<div class="al"><span class="sp"><b>${esc(w.code)}</b> no está en el catálogo: revisa el código, el concepto y el precio.</span></div>`);
     if(w.t==='noqty')h.push(`<div class="al"><span class="sp"><b>${esc(w.code)}</b> no trae cantidad en el pedido.</span></div>`);
     if(w.t==='noprice')h.push(`<div class="al"><span class="sp"><b>${esc(w.code)}</b> no tiene precio: escríbelo en la línea.</span></div>`)}
-  SUG.forEach((s,i)=>{if(s.done)return;h.push(`<div class="al"><span class="sp"><b>Observación del pedido:</b> «${esc(s.q)} — ${esc(s.text)}». ${s.it?`Es el modelo ${esc(s.it)} del catálogo.`:'Ese modelo no está en el catálogo.'}</span><button class="btn sm" data-sug="${i}">${s.it?'Añadir al albarán':'Añadir como línea'}</button><button class="btn sm ghost" data-sugx="${i}">Ignorar</button></div>`)});
+  SUG.forEach((s,i)=>{if(s.done)return;h.push(`<div class="al"><span class="sp"><b>Observación del pedido:</b> «${esc(s.q)} — ${esc(s.text)}». ${s.it?`Es el modelo ${esc(s.it)} del catálogo.`:'Ese modelo no está en el catálogo.'}</span><button class="btn sm" data-sug="${i}">Añadir al albarán</button><button class="btn sm ghost" data-sugx="${i}">Ignorar</button></div>`)});
   $('alerts').innerHTML=h.join('');
 }
 function pdfData(){readForm();const c=A.client;
@@ -607,12 +622,40 @@ $('lines').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='code
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.rm!==undefined){A.lines.splice(+d.rm,1);A.saved=false;renderLines();renderTotals()}
   else if(d.up!==undefined){const i=+d.up;if(i>0){[A.lines[i-1],A.lines[i]]=[A.lines[i],A.lines[i-1]];renderLines()}}
-  else if(d.sug!==undefined){const s=SUG[+d.sug];const it=s.it?CAT.by.get(N(s.it)):null;A.lines.push({id:uid(),code:it?it.code:'',qty:s.q,concept:it?it.desc.toUpperCase():s.text.toUpperCase(),price:it&&it.price!=null?it.price:0,src:it?'catálogo':'',inCat:!!it,kind:it?'':'free'});s.done=true;renderLines();renderTotals();renderAlerts();toast(it?`Añadido ${it.code}`:'Línea añadida: completa código y precio')}
+  else if(d.sug!==undefined){openSug(+d.sug)}
   else if(d.sugx!==undefined){SUG[+d.sugx].done=true;renderAlerts()}
   else if(d.close!==undefined){b.closest('.dlg').hidden=true}
 });
 ['input','change'].forEach(ev=>document.querySelectorAll('#ed .card .f input,#ed .card .f textarea,#ed .card .f select').forEach(x=>x.addEventListener(ev,()=>{if(x.id==='cSel')return;if(A){A.saved=false;if(x.id==='aWrap')renderLines();renderTotals()}})));
 $('cSel').addEventListener('change',e=>{const c=Store.cache.clientes[e.target.value];if(c){A.client={...c};fillForm();toast('Datos del cliente cargados')}else{A.client.id=''}});
+
+
+/* observaciones del pedido con artículo («2 — Xl785 Alcatel») */
+let SG=null;
+function prefixFor(text){const up=text.toUpperCase();const cnt={};
+  for(const it of CAT.items){if(up.includes(it.brand)&&it.brand.length>2){const m=/^([A-Z]{1,4})-/.exec(it.code);if(m)cnt[m[1]]=(cnt[m[1]]||0)+1}}
+  const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return best?best[0]:''}
+function openSug(i){const s=SUG[i];SG=i;const it=s.it?CAT.by.get(N(s.it)):null;
+  const tok=(s.text.split(/\s+/).find(t=>/\d/.test(t))||s.text.split(/\s+/)[0]||'').toUpperCase();
+  const pre=it?'':prefixFor(s.text);
+  $('sgCtx').textContent=`Observación del pedido: «${s.q} — ${s.text}». ${it?'Modelo encontrado en el catálogo.':'Ese modelo no está en el catálogo: revisa el código y escribe el precio.'}`;
+  $('sgCode').value=it?it.code:(pre&&tok&&!tok.startsWith(pre+'-')?pre+'-'+tok:tok);
+  $('sgQty').value=String(s.q);$('sgCpt').value=it?it.desc.toUpperCase():s.text.toUpperCase();$('sgPr').value=it&&it.price!=null?String(it.price).replace('.',','):'';
+  // parecidos: mismo número de modelo o misma marca
+  const k=N(tok);const r=[];
+  for(const c of CAT.items){const n=N(c.code);let sc=0;const kl=k.replace(/\d+$/,'');if(k.length>=4&&n.includes(k))sc=50;else if(k.length>=5&&/[A-Z]/.test(k)&&n.includes(k.slice(0,-1)))sc=20;else if(pre&&c.code.startsWith(pre+'-')&&kl.length>=2&&n.includes(kl))sc=10;else if(pre&&c.code.startsWith(pre+'-'))sc=1;if(sc)r.push([sc,c])}
+  r.sort((a,b)=>b[0]-a[0]||a[1].num-b[1].num);
+  $('sgRes').innerHTML=r.slice(0,8).map(([_,c])=>`<li><button data-sgpick="${esc(c.code)}"><i>Nº ${c.num}</i><b>${esc(c.code)}</b><span>${esc(c.desc)} · ${esc(c.brand)}</span><em>${c.price!=null?eur(c.price):''}</em></button></li>`).join('')||'<li class="mut small" style="padding:8px 10px">No hay modelos parecidos en el catálogo.</li>';
+  $('dSug').hidden=false;setTimeout(()=>(it?$('sgOk'):$('sgPr')).focus(),40)}
+$('sgRes').addEventListener('click',e=>{const b=e.target.closest('[data-sgpick]');if(!b)return;const c=CAT.by.get(N(b.dataset.sgpick));$('sgCode').value=c.code;$('sgCpt').value=c.desc.toUpperCase();$('sgPr').value=c.price!=null?String(c.price).replace('.',','):'';toast(`Usando ${c.code} del catálogo`)});
+$('sgOk').onclick=()=>{const code=$('sgCode').value.trim().toUpperCase(),q=num($('sgQty').value),pr=num($('sgPr').value),cpt=$('sgCpt').value.trim().toUpperCase();
+  if(!(q>0)){toast('Escribe las unidades');$('sgQty').focus();return}
+  if(isNaN(pr)){toast('Escribe el precio unitario');$('sgPr').focus();return}
+  const it=findCode(code);
+  A.lines.push({id:uid(),code:it?it.code:code,qty:q,concept:cpt||(it?it.desc.toUpperCase():''),price:pr,src:'',inCat:!!it,kind:it?'':'free'});
+  SUG[SG].done=true;A.saved=false;$('dSug').hidden=true;renderLines();renderTotals();renderAlerts();
+  const tr=$('lines').lastElementChild;if(tr){tr.scrollIntoView({behavior:'smooth',block:'center'});tr.style.background='var(--brs)';setTimeout(()=>tr.style.background='',2500)}
+  toast(`Añadido al albarán: ${q} × ${it?it.code:code||cpt}`)};
 
 /* buscador del catálogo: añadir artículo o devolución */
 let PK='add';
