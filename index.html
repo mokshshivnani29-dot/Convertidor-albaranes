@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nathsiv · Generador de albaranes</title>
+<meta name="claude:search" content="Generador de albaranes para un mayorista: se sube un pedido en PDF, se extraen cliente, fecha, modelos, cantidades, descripciones y precios pactados, se revisan y editan las líneas, abonos y datos del cliente, y se genera el albarán en PDF con el formato de documento DOS de MIDI. Guarda clientes e historial de albaranes. Interfaz marfil y bronce.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#faf6ee,#16120d);--pane:light-dark(#fffdf8,#1f1a13);--soft:light-dark(#f2ebdd,#2a2319);--line:light-dark(#e4d8c3,#3a3125);
+--ink:light-dark(#2a2219,#f1e8d8);--mut:light-dark(#7b6d5a,#b3a48c);--br:light-dark(#9a6b37,#d2a468);--br2:light-dark(#7a5226,#e8c38c);--brs:light-dark(#efe1c9,#3b2e1d);
+--ok:light-dark(#3f7a4a,#8fd09b);--oks:light-dark(#e5f1e4,#1f3323);--warn:light-dark(#a0661a,#f0b964);--warns:light-dark(#fbeed6,#3a2c14);--bad:light-dark(#a8392e,#f2948a);--bads:light-dark(#f8e2de,#3a1d19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--br);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pane);font-weight:600;font-size:15px;white-space:nowrap}
+.btn:hover{border-color:var(--br)}
+.btn.pri{background:var(--br);border-color:var(--br);color:#fffaf0}.btn.pri:hover{background:var(--br2);border-color:var(--br2)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.mut{color:var(--mut)}.small{font-size:13px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:linear-gradient(180deg,var(--soft),var(--bg));border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:14px;padding:16px 0 12px;flex-wrap:wrap}
+.logo{width:38px;height:58px;background:url(brand_om.svg) center/contain no-repeat;flex:none}
+.ttl small{display:block;font:600 12px Inter,sans-serif;color:var(--br)}
+.ttl h1{font-size:clamp(28px,4vw,40px)}
+nav{margin-left:auto;display:flex;background:var(--pane);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;overflow-x:auto}
+nav button{border:0;background:transparent;border-radius:9px;min-height:40px;padding:0 14px;font-weight:600;font-size:14px;color:var(--mut);white-space:nowrap}
+nav button[aria-pressed=true]{background:var(--br);color:#fffaf0}
+@media(max-width:700px){nav{margin-left:0;width:100%}nav button{flex:1;padding:0 8px}}
+</style>
+<header>
+  <div class="wrap hd">
+    <div class="logo" role="img" aria-label="Nathsiv"></div>
+    <div class="ttl"><small>Nathsiv Trade S.L.</small><h1>Generador de albaranes</h1></div>
+    <nav aria-label="Secciones">
+      <button data-tab="nuevo" aria-pressed="true">Albarán</button>
+      <button data-tab="hist" aria-pressed="false">Historial</button>
+      <button data-tab="cli" aria-pressed="false">Clientes</button>
+      <button data-tab="aj" aria-pressed="false">Ajustes</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:20px 0 120px}
+.card{background:var(--pane);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card+.card{margin-top:16px}
+.card h2{font-size:26px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.card h2 .mut{font:500 14px Inter,sans-serif}
+.drop{display:block;border:1.5px dashed var(--br);border-radius:14px;background:var(--brs);padding:22px 16px;text-align:center;cursor:pointer}
+.drop.over{background:var(--soft)}
+.drop b{display:block;font-size:16px}
+.drop input{display:none}
+.row2{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.f{display:grid;gap:4px}
+.f.w2{grid-column:span 2}
+@media(max-width:480px){.f.w2{grid-column:auto}}
+.f label{font-size:12.5px;color:var(--mut);font-weight:500}
+.f input,.f select,.f textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px;width:100%}
+.f textarea{min-height:70px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--br);outline:0}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--br)}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media(max-width:980px){.lay{grid-template-columns:minmax(0,1fr)}}
+.side{position:sticky;top:12px}
+@media(max-width:980px){.side{position:static}}
+</style>
+<main class="wrap">
+<section id="tNuevo">
+  <div class="card" id="cIn">
+    <h2>Pedido <span class="mut" id="inInfo">Sube el PDF del pedido para rellenar el albarán</span></h2>
+    <label class="drop" id="drop"><input type="file" id="fPed" accept=".pdf,application/pdf"><b>Suelta aquí el pedido en PDF o pulsa para elegirlo</b><span class="mut small">Hoja de pedido de Nathsiv: oficina o cliente</span></label>
+    <div class="row2"><button class="btn sm" id="bBlank">Empezar un albarán en blanco</button><span class="mut small" id="editInfo"></span></div>
+  </div>
+
+  <div class="lay" id="ed" hidden>
+  <div>
+<style>
+.alerts{display:grid;gap:8px;margin-bottom:12px}
+.al{border:1px solid var(--warn);background:var(--warns);border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.al.ok{border-color:var(--ok);background:var(--oks)}
+.al b{color:var(--warn)}.al.ok b{color:var(--ok)}
+.al .sp{flex:1 1 200px}
+</style>
+    <div class="alerts" id="alerts"></div>
+<style>
+.midi{background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;margin-bottom:14px}
+.midi pre{margin:0;font:12px/1.42 "Courier New",Courier,monospace;letter-spacing:-.02em;white-space:pre}
+@media(max-width:760px){.midi pre{font-size:9.6px}}
+.f input#cCif,.f input#cName,.f input#cAddr,.f input#cCity,.f input#cProv,.f input#cPago,.f input#aPed,.f input#aEnv{text-transform:uppercase}
+.sub{font:600 13px Inter,sans-serif;color:var(--br2);margin:16px 0 8px;grid-column:1/-1}
+</style>
+    <div class="card">
+      <h2>Datos del albarán <span class="mut">así saldrá en el formato MIDI</span></h2>
+      <div class="midi" aria-label="Vista de la cabecera"><pre id="midiHead"></pre></div>
+      <div class="g">
+        <div class="f"><label for="aNum">Nº de albarán</label><input id="aNum" inputmode="numeric" maxlength="5" placeholder="02814"></div>
+        <div class="f"><label for="aDate">Fecha</label><input id="aDate" type="date"></div>
+        <div class="f"><label for="cCode">Código de cliente</label><input id="cCode" inputmode="numeric" maxlength="6" placeholder="007005"></div>
+        <div class="f"><label for="cCif">CIF / NIF</label><input id="cCif" maxlength="10" placeholder="01826288L"></div>
+        <div class="f"><label for="aAt">Atendió (nº de vendedor)</label><input id="aAt" inputmode="numeric" maxlength="6" placeholder="74"></div>
+        <div class="f"><label for="aPed">Pedido</label><input id="aPed" maxlength="17"></div>
+        <div class="f"><label for="aEnv">Env. por</label><input id="aEnv" maxlength="40"></div>
+        <div class="sub">Cliente · dirección</div>
+        <div class="f w2"><label for="cSel">Cliente guardado</label><select id="cSel"><option value="">— Cliente nuevo —</option></select></div>
+        <div class="f w2"><label for="cName">Nombre / razón social</label><input id="cName" maxlength="40" placeholder="JUAN JOSE JADRAQUE PEREZ"></div>
+        <div class="f w2"><label for="cAddr">Calle y número</label><input id="cAddr" maxlength="40" placeholder="CL.FERNAN GONZALEZ N.47"></div>
+        <div class="f"><label for="cCp">Código postal</label><input id="cCp" inputmode="numeric" maxlength="5" placeholder="28009"></div>
+        <div class="f"><label for="cCity">Población</label><input id="cCity" maxlength="30" placeholder="MADRID"></div>
+        <div class="f"><label for="cPhone">Teléfono</label><input id="cPhone" inputmode="tel" maxlength="15" placeholder="915744414"></div>
+        <div class="f"><label for="cProv">Provincia</label><input id="cProv" maxlength="40" placeholder="MADRID"></div>
+        <div class="sub">Cobro e impuestos</div>
+        <div class="f w2"><label for="cPago">Forma de pago</label><input id="cPago" list="pagos" maxlength="60" placeholder="TALON 90 DIAS"></div>
+        <div class="f"><label class="chk"><input type="checkbox" id="cRe"> Recargo de equivalencia</label></div>
+        <div class="f"><label for="cTel">WhatsApp del cliente</label><input id="cTel" inputmode="tel" placeholder="600 000 000"></div>
+        <div class="f"><label for="aIva">% IVA</label><input id="aIva" inputmode="decimal"></div>
+        <div class="f"><label for="aRe">% R.E.</label><input id="aRe" inputmode="decimal"></div>
+        <div class="f"><label for="aCta">Cant. a cuenta (€)</label><input id="aCta" inputmode="decimal"></div>
+        <div class="f w2"><label for="aObs">Observaciones (salen al final del albarán)</label><textarea id="aObs" maxlength="600"></textarea></div>
+        <div class="f w2"><label class="chk"><input type="checkbox" id="aWrap"> Conceptos largos en una segunda línea (si no, se cortan a 31 caracteres como en MIDI)</label></div>
+      </div>
+      <datalist id="pagos"><option>CONTADO</option><option>TRANSFERENCIA</option><option>TALON 30 DIAS</option><option>TALON 60 DIAS</option><option>TALON 90 DIAS</option><option>RECIBO 30 DIAS</option><option>PAGARE 60 DIAS</option><option>REEMBOLSO</option></datalist>
+    </div>
+
+<style>
+.lt{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+@media(max-width:760px){.lt colgroup{display:none}.lt{table-layout:auto}}
+.lt th{background:var(--soft);color:var(--mut);font-weight:600;font-size:12px;text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.lt td{padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.lt th.n,.lt td.n{text-align:right}
+.lt input{width:100%;min-height:38px;border:1px solid transparent;border-radius:8px;background:transparent;padding:0 8px;font-size:15px}
+.lt input:hover{border-color:var(--line)}
+.lt input:focus{border-color:var(--br);background:var(--bg);outline:0}
+.lt input.code{font-weight:700;text-transform:uppercase}
+.lt input.num{text-align:right;width:100%}
+.lt input.cpt{text-transform:uppercase}
+.lt td.tot{font-weight:700;white-space:nowrap;text-align:right;min-width:84px}
+.lt tr.neg td.tot,.lt tr.neg input.num{color:var(--bad)}
+.lt tr.note td{color:var(--mut)}
+.lt .cnt{font-size:11px;color:var(--mut);display:block;padding-left:8px}
+.lt .cnt.over{color:var(--warn)}
+.lt .tg{font-size:11px;font-weight:600;padding:1px 7px;border-radius:20px;background:var(--warns);color:var(--warn);margin-left:8px;white-space:nowrap}
+.lt .tg.neg{background:var(--bads);color:var(--bad)}
+.lt .mv{display:flex;gap:2px}
+@media(max-width:760px){
+ .lt thead{display:none}.lt,.lt tbody{display:block}
+ .lt tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:10px 4px;border-bottom:1px solid var(--line);position:relative}
+ .lt td{border:0;padding:0}
+ .lt td.c-code{grid-column:1/3}.lt td.c-cpt{grid-column:1/-1}
+ .lt td.c-act{position:absolute;right:0;top:6px}
+ .lt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--mut);padding-left:8px}
+ .lt input.num{width:100%}
+}
+.lbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style>
+    <div class="card">
+      <h2>Líneas <span class="mut" id="lnInfo"></span></h2>
+      <div style="overflow-x:auto"><table class="lt"><colgroup><col style="width:150px"><col style="width:96px"><col><col style="width:100px"><col style="width:100px"><col style="width:84px"></colgroup><thead><tr><th>Cód. artíc.</th><th class="n">Unidades</th><th>Concepto</th><th class="n">Prec. unit.</th><th class="n">Total</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
+      <div class="lbar">
+        <button class="btn" id="bAdd"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir artículo</button>
+        <button class="btn" id="bDev"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Devolución</button>
+        <button class="btn" id="bAbono"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>Abono</button>
+        <button class="btn ghost" id="bFree">Línea libre</button>
+      </div>
+    </div>
+  </div>
+
+<style>
+.tots{display:grid;gap:2px;font-size:15px}
+.tots div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.tots div span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.tots .big{border:0;padding-top:12px}
+.tots .big span{white-space:nowrap;font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:700;color:var(--br2)}
+.acts{display:grid;gap:8px;margin-top:14px}
+.acts .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+  <aside class="side">
+    <div class="card">
+      <h2>Totales</h2>
+      <div class="tots" id="tots"></div>
+      <div class="acts">
+        <button class="btn pri" id="bPrev"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Vista previa</button>
+        <div class="two"><button class="btn" id="bPdf"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>PDF</button><button class="btn" id="bPrint"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Imprimir</button></div>
+        <div class="two"><button class="btn" id="bWa"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg>WhatsApp</button><button class="btn" id="bSave"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>Guardar</button></div>
+        <span class="mut small" id="saveInfo"></span>
+      </div>
+    </div>
+  </aside>
+  </div>
+</section>
+
+<style>
+.list{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.it b{font-size:15px}.it .s{font-size:13px;color:var(--mut)}
+.it .a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.it .amt{font-weight:700;color:var(--br2);font-variant-numeric:tabular-nums}
+.srch{display:flex;align-items:center;gap:8px;background:var(--pane);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px;margin-bottom:12px}
+.srch input{border:0;background:transparent;outline:0;width:100%;font-size:16px}
+@media(max-width:600px){.it{grid-template-columns:minmax(0,1fr)}.it .a{justify-content:flex-start}}
+</style>
+<section id="tHist" hidden>
+  <div class="card"><h2>Historial de albaranes <span class="mut" id="hInfo"></span></h2>
+    <div class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hQ" type="search" placeholder="Buscar por cliente, nº de albarán o pedido" aria-label="Buscar albarán"></div>
+    <div class="list" id="hList"></div></div>
+</section>
+<section id="tCli" hidden>
+  <div class="card"><h2>Clientes <span class="mut" id="clInfo"></span></h2>
+    <div class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="clQ" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente"></div>
+    <div class="list" id="clList"></div></div>
+</section>
+<section id="tAj" hidden>
+  <div class="card"><h2>Ajustes</h2>
+    <div class="g">
+      <div class="f"><label for="sNum">Próximo nº de albarán</label><input id="sNum" inputmode="numeric" maxlength="5"></div>
+      <div class="f"><label for="sCode">Próximo código de cliente</label><input id="sCode" inputmode="numeric" maxlength="6"></div>
+      <div class="f"><label for="sAt">Atendió: nº de vendedor por defecto</label><input id="sAt" inputmode="numeric" maxlength="6" placeholder="74"></div>
+      <div class="f"><label for="sIva">% IVA por defecto</label><input id="sIva" inputmode="decimal"></div>
+      <div class="f"><label for="sRe">% R.E. por defecto</label><input id="sRe" inputmode="decimal"></div>
+      <div class="f w2"><label for="sPago">Forma de pago por defecto</label><input id="sPago" list="pagos"></div>
+    </div>
+    <div class="row2"><button class="btn pri" id="bAj">Guardar ajustes</button><span class="mut small" id="stInfo"></span></div>
+  </div>
+</section>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgb(20 14 6/.5);display:grid;place-items:center;padding:12px;z-index:50}
+.dlg[hidden]{display:none}
+.box{background:var(--pane);border:1px solid var(--line);border-radius:18px;width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.box.wide{width:min(900px,100%)}
+.box h3{font-size:24px;padding:16px 18px 0}
+@media(max-width:600px){.box h3{font-size:20px}}
+.box .bd{padding:12px 18px;overflow:auto}
+.box .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.res{list-style:none;margin:10px 0 0;padding:0}
+.res li button{width:100%;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:9px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.res li button:hover,.res li button:focus{background:var(--soft)}
+.res b{font-size:14px}.res span{font-size:12px;color:var(--mut);grid-column:2}
+.res i{font-style:normal;font-size:12px;color:var(--br2);grid-row:1/3;min-width:44px}
+.res em{font-style:normal;font-weight:700;grid-row:1/3;grid-column:3}
+.pv{background:#8a8378;padding:12px;display:grid;gap:12px;justify-items:center}
+.pv canvas{width:100%;max-width:820px;height:auto;background:#fff;box-shadow:0 2px 10px rgb(0 0 0/.25)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;max-width:92vw}
+.spin{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--br);border-radius:50%;display:inline-block;vertical-align:-3px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<div class="dlg" id="dPick" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="pkT">
+  <h3 id="pkT">Añadir artículo</h3>
+  <div class="bd">
+    <div class="f"><label for="pkQ">Modelo, referencia o descripción</label><input id="pkQ" autocomplete="off" placeholder="Ej. PH-TAH4205 o radio reloj"></div>
+    <div class="g" style="margin-top:10px"><div class="f"><label for="pkQty">Unidades</label><input id="pkQty" inputmode="numeric" value="1"></div><div class="f"><label for="pkPr">Precio (vacío = catálogo)</label><input id="pkPr" inputmode="decimal"></div></div>
+    <ul class="res" id="pkRes"></ul>
+  </div>
+  <div class="ft"><button class="btn" data-close>Cerrar</button></div>
+</div></div>
+<div class="dlg" id="dAbono" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="abT">
+  <h3 id="abT">Añadir abono</h3>
+  <div class="bd"><div class="f"><label for="abC">Concepto</label><input id="abC" maxlength="31" value="ABONO"></div>
+    <div class="f" style="margin-top:10px"><label for="abI">Importe a abonar (€)</label><input id="abI" inputmode="decimal" placeholder="Ej. 25,00"></div>
+    <p class="mut small">Se añade una línea con el importe en negativo y se recalculan los totales.</p></div>
+  <div class="ft"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="abOk">Añadir abono</button></div>
+</div></div>
+<div class="dlg" id="dPrev" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pvT">
+  <h3 id="pvT">Vista previa</h3>
+  <div class="bd" style="padding:0"><div class="pv" id="pvPages"></div></div>
+  <div class="ft"><button class="btn" data-close>Cerrar</button><button class="btn" id="pvPrint">Imprimir</button><button class="btn pri" id="pvPdf">Descargar PDF</button></div>
+</div></div>
+<div class="dlg" id="dConf" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="cfT">
+  <h3 id="cfT">¿Seguro?</h3><div class="bd" id="cfB"></div>
+  <div class="ft"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="cfOk">Sí</button></div>
+</div></div>
+<iframe id="prFrame" title="Impresión" style="position:fixed;width:0;height:0;border:0;right:0;bottom:0"></iframe>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/* Albarán con el formato exacto de MIDI (documento DOS: rejilla de caracteres Courier).
+   Medidas sacadas de MIDI_2813.pdf: A4, Courier 8,36 pt comprimida al 80 %,
+   4,0 pt por carácter, 11,88 pt por línea, origen x=28,32 / línea 0 en y=40,6. */
+(function(root){
+const X0=28.32,CW=4.0,Y0=40.6,LH=11.88,FS=8.36,HS=0.8,ITEMS_PER_PAGE=24;
+const by=r=>Y0+r*LH;            // línea base de la fila r
+const ly=r=>by(r)-2.7;          // altura de las líneas de caja dibujadas en la fila r
+const cx=c=>X0+c*CW;            // borde izquierdo de la columna c
+const cc=c=>X0+c*CW+CW/2;       // centro de la columna c
+const n2=v=>(Math.round((+v||0)*100)/100).toFixed(2);
+const rp=(s,w)=>{s=String(s);return s.length>=w?s.slice(-w):' '.repeat(w-s.length)+s};
+const lp=(s,w)=>{s=String(s??'');return s.length>=w?s.slice(0,w):s+' '.repeat(w-s.length)};
+function put(line,col,txt){txt=String(txt??'');while(line.length<col)line.push(' ');for(let i=0;i<txt.length;i++)line[col+i]=txt[i]}
+function clean(s){return String(s??'').replace(/[\u2013\u2014]/g,'-').replace(/[“”«»]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'')}
+/* Totales: bruto, base, IVA, RE, a cuenta, total */
+function totals(a){
+  const lines=(a.lines||[]).filter(l=>!l.note);
+  const bruto=Math.round(lines.reduce((s,l)=>s+Math.round((+l.qty||0)*(+l.price||0)*100)/100,0)*100)/100;
+  const base=bruto;const iva=+a.ivaPct||0,re=a.re?(+a.rePct||0):0;
+  const impIva=Math.round(base*iva)/100,impRe=Math.round(base*re)/100,cuenta=+a.cuenta||0;
+  return{bruto,base,iva,impIva,re,impRe,cuenta,total:Math.round((base+impIva+impRe-cuenta)*100)/100};
+}
+/* Filas de detalle: artículos (y notas), con concepto de 31 caracteres */
+function detailRows(a){
+  const out=[];const W=31;
+  for(const l of a.lines||[]){
+    if(l.note){for(const t of wrap(clean(l.concept).toUpperCase(),W+41))out.push({note:t});continue}
+    const c=clean(l.concept).toUpperCase();
+    out.push({code:clean(l.code).toUpperCase(),qty:l.qty,concept:c.slice(0,W),price:l.price,total:Math.round((+l.qty||0)*(+l.price||0)*100)/100});
+    if(a.wrapConcept&&c.length>W){let rest=c.slice(W).trim();while(rest){out.push({cont:rest.slice(0,W)});rest=rest.slice(W).trim()}}
+  }
+  const obs=clean(a.obs||'').toUpperCase().split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  if(obs.length){out.push({blank:1});obs.forEach((o,i)=>wrap((i?'':'OBSERVACIONES: ')+o,110).forEach(t=>out.push({note:t,full:1})))}
+  return out;
+}
+function wrap(s,w){const r=[];let cur='';for(const word of s.split(/\s+/)){if(!word)continue;if((cur+' '+word).trim().length>w){if(cur)r.push(cur);cur=word.length>w?word.slice(0,w):word}else cur=(cur+' '+word).trim()}if(cur)r.push(cur);return r.length?r:['']}
+function render(jsPDF,a){
+  const doc=new jsPDF({unit:'pt',format:'a4',compress:true});
+  doc.setProperties({title:`Albarán ${a.num} ${a.client&&a.client.name||''}`.trim(),author:a.company||'NATHSIV TRADE S.L.',creator:'Nathsiv · Generador de albaranes'});
+  const rows=detailRows(a);const pages=[];for(let i=0;i<rows.length;i+=ITEMS_PER_PAGE)pages.push(rows.slice(i,i+ITEMS_PER_PAGE));if(!pages.length)pages.push([]);
+  const T=totals(a);const cl=a.client||{};
+  pages.forEach((pr,pi)=>{
+    if(pi)doc.addPage();
+    const L={};const row=r=>(L[r]=L[r]||[]);
+    // dirección (columna 88, filas 9-14) entre dos líneas
+    const addr=[cl.name,cl.addr,cl.addr2,cl.addr3,cl.addr4,cl.addr5].map(s=>clean(s).toUpperCase().slice(0,40)).filter((s,i,arr)=>s||arr.slice(i+1).some(Boolean));
+    addr.slice(0,6).forEach((s,i)=>put(row(9+i),88,s));
+    // cabecera
+    const hdr=[['   FECHA    ',' '+lp(a.date,10)+' '],[' C.CLIENTE ','  '+lp(cl.code,6)+'   '],[' N\u00BA ALBA. ','  '+lp(a.num,5)+'   '],[' CIF.      ',' '+lp(clean(cl.cif).toUpperCase(),10)],['  PAGINA   ','  '+String(pi+1).padStart(6,'0')+'   ']];
+    const cols=[0,13,25,36,48,60];
+    hdr.forEach((h,i)=>{const w=cols[i+1]-cols[i]-1;put(row(17),cols[i]+1,lp(h[0],w));put(row(18),cols[i]+1,lp(h[1],w))});
+    put(row(20),0,'Atendi\u00F3: '+clean(a.atendio??''));
+    put(row(22),1,' COD. ARTIC.       UNIDADES           CONCEPTO                              PREC.UNIT.                            TOTAL');
+    put(row(25),30,'Albar\u00E1n: '+lp(a.num,5)+' '+a.date);
+    {let pd=clean(a.pedido).toUpperCase();if(pd.length>16)pd=pd.replace(/^NT-/,'');put(row(26),30,'Pedido : '+pd.slice(0,16))}put(row(26),56,'Env.por: '+clean(a.envio||'').toUpperCase());
+    pr.forEach((d,k)=>{const r=27+k;const ln=row(r);
+      if(d.blank)return;
+      if(d.note){put(ln,d.full?0:39,d.note);return}
+      if(d.cont){put(ln,39,d.cont);return}
+      put(ln,0,lp(d.code,25));
+      const q=n2(d.qty);put(ln,30-q.length,q);
+      put(ln,39,d.concept);const p=n2(d.price);put(ln,88-p.length,p);const t=n2(d.total);put(ln,125-t.length,t)});
+    const last=pi===pages.length-1;
+    if(last){
+      put(row(57),0,'IMPORTE  BRUTO                   BASE IMPONIBLE   % IVA   IMPORTE IVA     % R.E  REC.EQUIV.     CANT. A CUENTA   TOTAL  ALBARAN');
+      const v=row(58);const R=(end,s)=>put(v,end-String(s).length+1,String(s));
+      R(13,n2(T.bruto));R(46,n2(T.base));R(54,n2(T.iva));R(69,n2(T.impIva));if(T.re)R(78,n2(T.re));R(93,n2(T.impRe));R(109,n2(T.cuenta));R(126,n2(T.total));
+      put(row(60),0,'Forma de pago: '+clean(cl.pago||a.pago||'').toUpperCase());
+    }
+    // texto
+    doc.setFont('courier','normal');doc.setFontSize(FS);doc.setTextColor(0,0,0);
+    for(const r of Object.keys(L)){const s=L[r].join('').replace(/\s+$/,'');if(s)doc.text(s,X0,by(+r),{horizontalScale:HS,baseline:'alphabetic'})}
+    // líneas de caja
+    doc.setDrawColor(0,0,0);
+    const H=(r,c1,c2,corner)=>{doc.setLineWidth(0.75);doc.line(corner?cc(c1):cx(c1),ly(r),corner?cc(c2):cx(c2+1),ly(r))};
+    const V=(c,r1,r2)=>{doc.setLineWidth(0.5);doc.line(cc(c),ly(r1),cc(c),ly(r2))};
+    H(8,88,127);H(15,88,127);
+    H(16,0,60,1);H(19,0,60,1);cols.forEach(c=>V(c,16,19));
+    H(21,0,126,1);H(23,0,126,1);V(0,21,23);V(126,21,23);
+    if(last){H(56,0,126);H(59,0,126)}
+  });
+  return doc;
+}
+const API={render,totals,detailRows,ITEMS_PER_PAGE};
+if(typeof module!=='undefined')module.exports=API;else root.ALBPDF=API;
+})(this);
+
+</script>
+<script>
+{
+/* ============================================================
+   Nathsiv · Generador de albaranes
+   1. Utilidades, catálogo y almacenamiento (db del artefacto o navegador)
+   2. Lectura del pedido en PDF
+   3. Editor del albarán
+   4. PDF (formato MIDI), vista previa, impresión y WhatsApp
+   5. Historial, clientes y ajustes
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const r2=v=>Math.round((+v||0)*100)/100;
+const eur=v=>r2(v).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const num=s=>{s=String(s??'').trim().replace(/\s|€/g,'');if(!s)return NaN;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)};
+const pad=(v,n)=>String(v??'').replace(/\D/g,'').padStart(n,'0').slice(-n);
+const todayISO=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const isoToEs=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${m[3]}/${m[2]}/${m[1]}`:s||''};
+const esToIso=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s||'');return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:todayISO()};
+let toastT;function toast(m){let t=document.querySelector('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),3400)}
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ---------- catálogo ---------- */
+const CAT={items:[],by:new Map(),suf:new Map(),ready:false};
+async function loadCat(){const j=await (await fetch('cat.json')).json();
+  for(const a of j.items){const it={code:a[0],num:a[1],desc:a[2],brand:a[3],caja:a[4],ean:a[5],price:a[6]};CAT.items.push(it);CAT.by.set(N(it.code),it)}
+  for(const[al,code]of Object.entries(j.alias||{})){const k=N(al),it=CAT.by.get(N(code));if(it&&!CAT.by.has(k))CAT.by.set(k,it)}
+  for(const it of CAT.items){const m=/^([A-Z]{1,4})[-\s]+(.+)$/.exec(it.code.toUpperCase());if(m){const k=N(m[2]);if(k.length>=4&&/\d/.test(k)){const l=CAT.suf.get(k)||[];l.push(it);CAT.suf.set(k,l)}}}
+  CAT.ready=true}
+function findCode(raw){const k=N(raw);if(k.length<3)return null;let it=CAT.by.get(k);if(it)return it;const l=CAT.suf.get(k);return l&&l.length===1?l[0]:null}
+
+/* ---------- almacenamiento ---------- */
+const LS='nathsiv-albaranes-v1';
+const Store={db:null,mode:'local',cache:{clientes:{},albaranes:{},config:{}},
+  async init(){try{const db=await Promise.race([window.claude?.use?.('db'),new Promise(r=>setTimeout(()=>r(null),12000))]);if(db){this.db=db;this.mode='db'}}catch(e){}
+    if(this.mode==='db'){try{for(const col of['clientes','albaranes']){const s=await this.db.collection(col).get();for(const d of s.docs)this.cache[col][d.id]={...d.data(),id:d.id}}
+        const c=await this.db.doc('config/ajustes').get();if(c.exists)this.cache.config=c.data();return}catch(e){console.warn(e);this.mode='local';this.db=null}}
+    try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j)this.cache={clientes:j.clientes||{},albaranes:j.albaranes||{},config:j.config||{}}}catch(e){}},
+  saveLocal(){try{localStorage.setItem(LS,JSON.stringify(this.cache))}catch(e){toast('No se pudo guardar en este navegador')}},
+  list(col){return Object.values(this.cache[col])},
+  async put(col,obj){obj={...obj,upd:Date.now()};this.cache[col][obj.id]=obj;if(this.db){try{await this.db.doc(`${col}/${obj.id}`).set(JSON.parse(JSON.stringify(obj)))}catch(e){console.warn(e);toast('No se pudo guardar en la nube; queda en este navegador');this.saveLocal()}}else this.saveLocal();return obj},
+  async del(col,id){delete this.cache[col][id];if(this.db){try{await this.db.doc(`${col}/${id}`).delete()}catch(e){console.warn(e)}}else this.saveLocal()},
+  async setConfig(c){this.cache.config=c;if(this.db){try{await this.db.doc('config/ajustes').set(c)}catch(e){console.warn(e);this.saveLocal()}}else this.saveLocal()}};
+const CFG=()=>({nextNum:'02814',nextCode:'',atendio:'',iva:21,re:5.2,pago:'',...Store.cache.config});
+
+/* ---------- 2. LECTURA DEL PEDIDO ---------- */
+async function pdfItems(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;const pages=[];
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();
+    pages.push(tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:vp.height-i.transform[5],w:i.width||0})))}
+  return pages;
+}
+function rowsOf(items,tol=3){const R=[];for(const it of [...items].sort((a,b)=>a.y-b.y)){let r=R.find(r=>Math.abs(r.y-it.y)<=tol);if(!r){r={y:it.y,it:[]};R.push(r)}r.it.push(it)}R.forEach(r=>r.it.sort((a,b)=>a.x-b.x));return R.sort((a,b)=>a.y-b.y)}
+function parseOrder(pages){
+  const out={client:'',date:'',pedido:'',lines:[],obs:[],warn:[]};
+  const all=pages.flat();
+  // cabecera
+  for(const p of pages){const R=rowsOf(p);
+    for(let i=0;i<R.length;i++){const t=R[i].it.map(x=>x.s).join(' ');
+      if(!out.pedido){const m=/PEDIDO\s+([A-Z0-9][A-Z0-9-]{5,})/i.exec(t);if(m)out.pedido=m[1]}
+      if(!out.date){const m=/\b(\d{1,2}\/\d{1,2}\/\d{4})\b/.exec(t);if(m)out.date=m[1]}
+      if(!out.client&&/^CLIENTE$/i.test(t.trim())&&R[i+1])out.client=R[i+1].it.map(x=>x.s).join(' ').trim()}
+    if(out.client)break}
+  let obsOn=false;
+  pages.forEach((items,pi)=>{
+    const R=rowsOf(items);
+    // cabecera de columnas
+    const hr=R.find(r=>r.it.some(x=>/^MODELO$/i.test(x.s))&&r.it.some(x=>/^CANT/i.test(x.s)));
+    let endY=Infinity,obsY=Infinity;
+    for(const r of R){const t=r.it.map(x=>x.s).join(' ');
+      if(/^NATHSIV TRADE S\.L\. ·/.test(t)&&r.y>100)endY=Math.min(endY,r.y);
+      if(/^OBSERVACIONES/i.test(t))obsY=Math.min(obsY,r.y)}
+    if(hr){
+      const H={};for(const x of hr.it){const s=x.s.toUpperCase();
+        if(/^CANT/.test(s))H.qty=x.x;else if(s==='MODELO')H.code=x.x;else if(/^DESCRIPCI/.test(s))H.desc=x.x;else if(/^PRECIO/.test(s))H.price=x.x;else if(/^IMPORTE/.test(s))H.imp=x.x;else if(/^N[º°O]/.test(s))H.cat=x.x;else if(/^CAT/.test(s)&&H.cat===undefined)H.cat=x.x}
+      const cols=Object.entries(H).sort((a,b)=>a[1]-b[1]);
+      const colOf=x=>{let c=null;for(const[k,v]of cols)if(x>=v-12)c=k;return c};
+      let sumY=Infinity;for(const r of R){if(r.y<=hr.y)continue;const t=r.it.map(x=>x.s).join(' ');if(/^\d+\s+art[ií]culos?\b/i.test(t)||/TOTAL PEDIDO/i.test(t)||/^Precio (pactado|de venta|tachado)/i.test(t)||/^Solo se indica/i.test(t)){sumY=Math.min(sumY,r.y)}}
+      const lim=Math.min(endY,obsY,sumY);
+      const body=items.filter(x=>x.y>hr.y+4&&x.y<lim-2);
+      const codes=body.filter(x=>colOf(x.x)==='code').sort((a,b)=>a.y-b.y);
+      codes.forEach((c,k)=>{
+        const y0=c.y-8,y1=k<codes.length-1?codes[k+1].y-8:lim;
+        const blk=body.filter(x=>x!==c&&x.y>=y0&&x.y<y1);
+        const by=col=>blk.filter(x=>colOf(x.x)===col).sort((a,b)=>a.y-b.y||a.x-b.x);
+        const q=by('qty').map(x=>parseInt(x.s,10)).find(v=>v>0);
+        const desc=by('desc').map(x=>x.s).join(' ').replace(/\s+/g,' ').trim();
+        const prices=by('price').map(x=>num(x.s)).filter(v=>!isNaN(v));
+        const cat=by('cat').map(x=>x.s).find(s=>/^\d{1,4}$/.test(s));
+        out.lines.push({code:c.s.toUpperCase(),qty:q??null,desc,prices,cat:cat?+cat:null,page:pi+1});
+      });
+    }
+    // observaciones
+    for(const r of R){const t=r.it.map(x=>x.s).join(' ').trim();
+      if(/^OBSERVACIONES/i.test(t)){obsOn=true;continue}
+      if(!obsOn||r.y>=endY)continue;
+      if(/^(NATHSIV TRADE|PEDIDO NT-|Pedido —|Hoja de pedido|\d{1,2}\/\d{1,2}\/\d{4})/i.test(t))continue;
+      out.obs.push(t)}
+  });
+  return out;
+}
+/* convierte el pedido en líneas de albarán y avisos */
+function orderToAlb(o){
+  const lines=[],warn=[];let pact=0,catPrice=0;
+  for(const l of o.lines){
+    const it=findCode(l.code);
+    let price=null,pnote='';
+    if(l.prices.length>=2){price=l.prices[l.prices.length-1];pact++;pnote='pactado'}
+    else if(l.prices.length===1){price=l.prices[0]}
+    else if(it&&it.price!=null){price=it.price;catPrice++;pnote='catálogo'}
+    const concept=(l.desc||(it?it.desc:'')).toUpperCase();
+    const ln={id:uid(),code:it?it.code:l.code,qty:l.qty??0,concept,price:price??0,src:pnote,inCat:!!it};
+    lines.push(ln);
+    if(!it)warn.push({t:'nocat',code:l.code});
+    if(l.qty==null)warn.push({t:'noqty',code:l.code});
+    if(price==null)warn.push({t:'noprice',code:l.code});
+  }
+  const sug=[];
+  for(const t of o.obs){const m=/^\s*(\d{1,5})\s*[—–\-]+\s*(.+)$/.exec(t);if(!m)continue;const q=+m[1],rest=m[2].trim();
+    let it=null;for(const tok of rest.split(/\s+/)){it=findCode(tok);if(it)break}
+    sug.push({q,text:rest,it:it?it.code:null})}
+  return{lines,warn,pact,catPrice,sug};
+}
+
+/* ---------- 3. EDITOR ---------- */
+let A=null;          // albarán en edición
+let SUG=[],WARN=[];
+function blankAlb(){const c=CFG();return{id:uid(),num:c.nextNum,date:todayISO(),pedido:'',envio:'',atendio:c.atendio||'',ivaPct:+c.iva||21,rePct:+c.re||5.2,cuenta:0,obs:'',wrap:false,
+  client:{id:'',name:'',addr:'',cp:'',city:'',phone:'',prov:'',addr2:'',addr3:'',code:'',cif:'',tel:'',pago:c.pago||'',re:false},lines:[],saved:false,created:Date.now()}}
+function fillForm(){
+  const c=A.client;
+  migrateCli(c);$('cName').value=c.name;$('cAddr').value=c.addr;$('cCp').value=c.cp||'';$('cCity').value=c.city||'';$('cPhone').value=c.phone||'';$('cProv').value=c.prov||'';$('cCode').value=c.code;$('cCif').value=c.cif;$('cTel').value=c.tel||'';$('cPago').value=c.pago;$('cRe').checked=!!c.re;
+  $('aNum').value=A.num;$('aDate').value=A.date;$('aPed').value=A.pedido;$('aEnv').value=A.envio;$('aAt').value=A.atendio;$('aIva').value=String(A.ivaPct).replace('.',',');$('aRe').value=String(A.rePct).replace('.',',');$('aCta').value=A.cuenta?String(A.cuenta).replace('.',','):'';$('aObs').value=A.obs;$('aWrap').checked=!!A.wrap;
+  fillClientSel();$('cSel').value=c.id&&Store.cache.clientes[c.id]?c.id:'';
+  $('ed').hidden=false;renderLines();renderTotals();renderAlerts();
+}
+function readForm(){
+  if(!A)return;const c=A.client;
+  c.name=$('cName').value.trim();c.addr=$('cAddr').value.trim();c.cp=$('cCp').value.trim();c.city=$('cCity').value.trim();c.phone=$('cPhone').value.trim();c.prov=$('cProv').value.trim();c.addr2=[c.cp,c.city,c.phone].filter(Boolean).join(' ');c.addr3=c.prov;c.code=$('cCode').value.trim();c.cif=$('cCif').value.trim().toUpperCase();c.tel=$('cTel').value.trim();c.pago=$('cPago').value.trim();c.re=$('cRe').checked;
+  A.num=$('aNum').value.trim();A.date=$('aDate').value||todayISO();A.pedido=$('aPed').value.trim();A.envio=$('aEnv').value.trim();A.atendio=$('aAt').value;
+  const iv=num($('aIva').value),re=num($('aRe').value),ct=num($('aCta').value);A.ivaPct=isNaN(iv)?21:iv;A.rePct=isNaN(re)?5.2:re;A.cuenta=isNaN(ct)?0:ct;A.obs=$('aObs').value;A.wrap=$('aWrap').checked;
+}
+function fillClientSel(){const L=Store.list('clientes').sort((a,b)=>a.name.localeCompare(b.name,'es'));$('cSel').innerHTML='<option value="">— Cliente nuevo —</option>'+L.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.code?' · '+esc(c.code):''}</option>`).join('')}
+/* «Atendió: 74  - vacio R 74 -» como en MIDI a partir del nº de vendedor */
+const atFmt=v=>{v=String(v??'').trim();return /^\d{1,6}$/.test(v)?`${v}  - vacio R ${v} -`:v};
+/* clientes guardados con el formato antiguo (una sola línea de CP, población y teléfono) */
+function migrateCli(c){if(!c||c.cp!==undefined&&c.city!==undefined)return;const m=/^(\d{5})\s+(.*?)(?:\s+(\+?\d[\d\s]{6,}))?$/.exec(c.addr2||'');
+  if(m){c.cp=m[1];c.city=m[2]||'';c.phone=(m[3]||'').replace(/\s/g,'')}else{c.cp='';c.city=c.addr2||'';c.phone=''}c.prov=c.prov??c.addr3??''}
+/* cabecera en pantalla con la misma rejilla que el PDF */
+function renderHead(){if(!A)return;const d=pdfData();const G=[];const put=(r,c,t)=>{G[r]=G[r]||[];while(G[r].length<c)G[r].push(' ');for(let i=0;i<t.length;i++)G[r][c+i]=t[i]};
+  const X=window.innerWidth<760?0:48;const cl=d.client;const addr=[cl.name,cl.addr,cl.addr2,cl.addr3].map(s=>String(s||'').toUpperCase().slice(0,40));
+  put(0,X,'─'.repeat(40));addr.forEach((s,i)=>put(1+i,X,s));put(6,X,'─'.repeat(40));
+  put(8,0,'┌────────────┬───────────┬──────────┬───────────┬───────────┐');
+  put(9,0,'│   FECHA    │ C.CLIENTE │ Nº ALBA. │ CIF.      │  PAGINA   │');
+  const lp=(s,w)=>String(s||'').slice(0,w).padEnd(w);
+  put(10,0,'│ '+lp(d.date,10)+' │  '+lp(cl.code,6)+'   │  '+lp(d.num,5)+'   │ '+lp(String(cl.cif||'').toUpperCase(),10)+'│  000001   │');
+  put(11,0,'└────────────┴───────────┴──────────┴───────────┴───────────┘');
+  put(12,0,'Atendió: '+d.atendio);
+  $('midiHead').textContent=G.map(r=>(r||[]).join('').replace(/\s+$/,'')).join('\n')}
+const lineTotal=l=>r2((+l.qty||0)*(+l.price||0));
+function renderLines(){
+  const tb=$('lines');
+  tb.innerHTML=A.lines.map((l,i)=>{const t=lineTotal(l);const neg=t<0;const len=(l.concept||'').length;
+    const tag=l.kind==='dev'?'<span class="tg neg">devolución</span>':l.kind==='abono'?'<span class="tg neg">abono</span>':l.src==='pactado'?'<span class="tg" title="Precio pactado con el cliente">pactado</span>':l.src==='catálogo'?'<span class="tg" title="El pedido no traía precio">precio catálogo</span>':(!l.inCat&&l.code&&l.kind!=='free')?'<span class="tg">no está en catálogo</span>':'';
+    return`<tr data-i="${i}" class="${neg?'neg':''}"><td class="c-code"><input class="code" data-k="code" value="${esc(l.code)}" aria-label="Código" maxlength="25">${tag}</td>
+      <td class="n" data-l="Unidades"><input class="num" data-k="qty" inputmode="decimal" value="${esc(String(l.qty).replace('.',','))}" aria-label="Unidades"></td>
+      <td class="c-cpt"><input class="cpt" data-k="concept" value="${esc(l.concept)}" aria-label="Concepto"><span class="cnt${len>31?' over':''}">${len}/31${len>31?(A.wrap?' · sigue en otra línea':' · se cortará'):''}</span></td>
+      <td class="n" data-l="Prec. unit."><input class="num" data-k="price" inputmode="decimal" value="${esc((+l.price||0).toFixed(2).replace('.',','))}" aria-label="Precio unitario"></td>
+      <td class="tot" data-l="Total">${eur(t)}</td>
+      <td class="c-act"><div class="mv"><button class="btn sm ghost" data-up="${i}" aria-label="Subir">↑</button><button class="btn sm ghost" data-rm="${i}" aria-label="Quitar línea"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></td></tr>`}).join('')||'<tr><td colspan="6" class="mut" style="padding:18px;text-align:center">Sin líneas. Añade artículos del catálogo.</td></tr>';
+  const u=A.lines.reduce((s,l)=>s+(+l.qty||0),0);$('lnInfo').textContent=`${A.lines.length} líneas · ${String(r2(u)).replace('.',',')} unidades`;
+}
+function renderTotals(){renderHead();const T=ALBPDF.totals(pdfData());
+  $('tots').innerHTML=[['Importe bruto',eur(T.bruto)],['Base imponible',eur(T.base)],[`IVA ${String(T.iva).replace('.',',')} %`,eur(T.impIva)]].concat(A.client.re?[[`Recargo equiv. ${String(T.re).replace('.',',')} %`,eur(T.impRe)]]:[]).concat(T.cuenta?[['Cant. a cuenta','− '+eur(T.cuenta)]]:[]).map(r=>`<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')+`<div class="big"><span>Total albarán</span><span>${eur(T.total)}</span></div>`}
+function renderAlerts(){
+  const h=[];
+  if(A._info)h.push(`<div class="al ok"><span class="sp"><b>Pedido leído:</b> ${esc(A._info)}</span></div>`);
+  for(const w of WARN){if(w.t==='nocat')h.push(`<div class="al"><span class="sp"><b>${esc(w.code)}</b> no está en el catálogo: revisa el código, el concepto y el precio.</span></div>`);
+    if(w.t==='noqty')h.push(`<div class="al"><span class="sp"><b>${esc(w.code)}</b> no trae cantidad en el pedido.</span></div>`);
+    if(w.t==='noprice')h.push(`<div class="al"><span class="sp"><b>${esc(w.code)}</b> no tiene precio: escríbelo en la línea.</span></div>`)}
+  SUG.forEach((s,i)=>{if(s.done)return;h.push(`<div class="al"><span class="sp"><b>Observación del pedido:</b> «${esc(s.q)} — ${esc(s.text)}». ${s.it?`Es el modelo ${esc(s.it)} del catálogo.`:'Ese modelo no está en el catálogo.'}</span><button class="btn sm" data-sug="${i}">${s.it?'Añadir al albarán':'Añadir como línea'}</button><button class="btn sm ghost" data-sugx="${i}">Ignorar</button></div>`)});
+  $('alerts').innerHTML=h.join('');
+}
+function pdfData(){readForm();const c=A.client;
+  return{num:pad(A.num,5),date:isoToEs(A.date),pedido:A.pedido,envio:A.envio,atendio:atFmt(A.atendio),ivaPct:A.ivaPct,rePct:A.rePct,re:!!c.re,cuenta:A.cuenta,obs:A.obs,wrapConcept:!!A.wrap,company:'NATHSIV TRADE S.L.',
+    client:{name:c.name,addr:c.addr,addr2:c.addr2,addr3:c.addr3,code:c.code?pad(c.code,6):'',cif:c.cif,pago:c.pago},
+    lines:A.lines.map(l=>({code:l.code,qty:+l.qty||0,concept:l.concept,price:+l.price||0}))}}
+function startFrom(alb,info){A=alb;A._info=info||'';fillForm();window.scrollTo({top:$('ed').offsetTop-10,behavior:'smooth'})}
+
+/* subir pedido */
+async function loadOrder(file){
+  if(!CAT.ready){try{await loadCat()}catch(e){}}
+  $('inInfo').innerHTML='<span class="spin"></span> Leyendo el pedido…';
+  try{
+    const pages=await pdfItems(await file.arrayBuffer());const o=parseOrder(pages);
+    if(!o.lines.length)throw new Error('No se encontraron líneas de artículos en el PDF');
+    const r=orderToAlb(o);const a=blankAlb();
+    a.date=o.date?esToIso(o.date):todayISO();a.pedido=o.pedido.slice(0,17);a.lines=r.lines;
+    const ped=o.lines;const units=r.lines.reduce((s,l)=>s+(+l.qty||0),0);
+    const obsTxt=o.obs.filter(t=>!/^\s*\d{1,5}\s*[—–\-]+\s*\S/.test(t)).join('\n');a.obs=obsTxt;
+    // cliente guardado con el mismo nombre
+    const name=(o.client||'').trim();const ex=Store.list('clientes').find(c=>N(c.name)===N(name));
+    if(ex)a.client={...ex,id:ex.id};else{a.client.name=name.toUpperCase()}
+    a.client.re=ex?!!ex.re:false;if(ex&&ex.pago)a.client.pago=ex.pago;
+    WARN=r.warn;SUG=r.sug;
+    const info=`${name||'cliente sin nombre'} · ${ped.length} artículos · ${units} unidades${r.pact?` · ${r.pact} precio${r.pact>1?'s':''} pactado${r.pact>1?'s':''} (se usa el nuevo)`:''}${r.catPrice?` · ${r.catPrice} con precio de catálogo`:''}${ex?' · cliente guardado':' · cliente nuevo: completa dirección y CIF'}`;
+    $('inInfo').textContent=file.name;startFrom(a,info);
+  }catch(e){console.error(e);$('inInfo').textContent='No se pudo leer: '+(e.message||e);toast('No se pudo leer el pedido')}
+}
+$('fPed').addEventListener('change',e=>{const f=e.target.files[0];if(f)loadOrder(f);e.target.value=''});
+{const d=$('drop');['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('over')}));['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('over')}));d.addEventListener('drop',e=>{const f=e.dataTransfer?.files?.[0];if(f)loadOrder(f)})}
+$('bBlank').onclick=()=>{WARN=[];SUG=[];startFrom(blankAlb(),'')};
+
+/* edición de líneas */
+$('lines').addEventListener('input',e=>{const t=e.target;const tr=t.closest('tr');if(!tr||!t.dataset.k)return;const l=A.lines[+tr.dataset.i];const k=t.dataset.k;
+  if(k==='qty'||k==='price'){const v=num(t.value);l[k]=isNaN(v)?0:v;if(k==='price')l.src='';tr.querySelector('.tot').textContent=eur(lineTotal(l));tr.classList.toggle('neg',lineTotal(l)<0);renderTotals()}
+  else if(k==='concept'){l.concept=t.value.toUpperCase();const len=l.concept.length;const c=tr.querySelector('.cnt');c.textContent=`${len}/31${len>31?(A.wrap?' · sigue en otra línea':' · se cortará'):''}`;c.classList.toggle('over',len>31)}
+  else if(k==='code'){l.code=t.value.toUpperCase()}
+  A.saved=false});
+$('lines').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='code')return;const tr=t.closest('tr');const l=A.lines[+tr.dataset.i];const it=findCode(l.code);
+  if(it){const was=l.inCat;l.code=it.code;l.inCat=true;if(!l.concept)l.concept=it.desc.toUpperCase();if(!l.price&&it.price!=null){l.price=it.price;l.src='catálogo'}renderLines();renderTotals();if(!was)toast(`${it.code} encontrado en el catálogo`)}else{l.inCat=false;renderLines()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.rm!==undefined){A.lines.splice(+d.rm,1);A.saved=false;renderLines();renderTotals()}
+  else if(d.up!==undefined){const i=+d.up;if(i>0){[A.lines[i-1],A.lines[i]]=[A.lines[i],A.lines[i-1]];renderLines()}}
+  else if(d.sug!==undefined){const s=SUG[+d.sug];const it=s.it?CAT.by.get(N(s.it)):null;A.lines.push({id:uid(),code:it?it.code:'',qty:s.q,concept:it?it.desc.toUpperCase():s.text.toUpperCase(),price:it&&it.price!=null?it.price:0,src:it?'catálogo':'',inCat:!!it,kind:it?'':'free'});s.done=true;renderLines();renderTotals();renderAlerts();toast(it?`Añadido ${it.code}`:'Línea añadida: completa código y precio')}
+  else if(d.sugx!==undefined){SUG[+d.sugx].done=true;renderAlerts()}
+  else if(d.close!==undefined){b.closest('.dlg').hidden=true}
+});
+['input','change'].forEach(ev=>document.querySelectorAll('#ed .card .f input,#ed .card .f textarea,#ed .card .f select').forEach(x=>x.addEventListener(ev,()=>{if(x.id==='cSel')return;if(A){A.saved=false;if(x.id==='aWrap')renderLines();renderTotals()}})));
+$('cSel').addEventListener('change',e=>{const c=Store.cache.clientes[e.target.value];if(c){A.client={...c};fillForm();toast('Datos del cliente cargados')}else{A.client.id=''}});
+
+/* buscador del catálogo: añadir artículo o devolución */
+let PK='add';
+function openPick(mode){PK=mode;$('pkT').textContent=mode==='dev'?'Añadir devolución':'Añadir artículo';$('pkQ').value='';$('pkQty').value='1';$('pkPr').value='';$('pkRes').innerHTML='';$('dPick').hidden=false;setTimeout(()=>$('pkQ').focus(),40)}
+function pkSearch(){const q=$('pkQ').value.trim().toUpperCase(),k=N(q);let r=[];
+  if(k.length>=2){const words=q.split(/\s+/).filter(Boolean);for(const it of CAT.items){const c=N(it.code);let sc=0;if(c===k)sc=100;else if(c.startsWith(k))sc=60;else if(c.includes(k))sc=40;else if(words.every(w=>it.desc.includes(w)))sc=20;if(sc)r.push([sc,it])}r.sort((a,b)=>b[0]-a[0]||a[1].num-b[1].num);r=r.slice(0,30).map(x=>x[1])}
+  $('pkRes').innerHTML=r.map(it=>`<li><button data-pick="${esc(it.code)}"><i>Nº ${it.num}</i><b>${esc(it.code)}</b><span>${esc(it.desc)} · ${esc(it.brand)}</span><em>${it.price!=null?eur(it.price):''}</em></button></li>`).join('')||(k.length>=2?'<li class="mut small" style="padding:10px">Sin resultados en el catálogo.</li>':'')}
+$('pkQ').addEventListener('input',pkSearch);
+$('pkRes').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const it=CAT.by.get(N(b.dataset.pick));let q=num($('pkQty').value);if(isNaN(q)||!q)q=1;const pr=num($('pkPr').value);
+  const dev=PK==='dev';A.lines.push({id:uid(),code:it.code,qty:dev?-Math.abs(q):q,concept:(dev?'DEV. ':'')+it.desc.toUpperCase(),price:isNaN(pr)?(it.price??0):pr,src:isNaN(pr)?'catálogo':'',inCat:true,kind:dev?'dev':''});
+  A.saved=false;$('dPick').hidden=true;renderLines();renderTotals();toast(`${dev?'Devolución':'Añadido'}: ${it.code}`)});
+$('bAdd').onclick=()=>openPick('add');$('bDev').onclick=()=>openPick('dev');
+$('bAbono').onclick=()=>{$('abC').value='ABONO';$('abI').value='';$('dAbono').hidden=false;setTimeout(()=>$('abI').focus(),40)};
+$('abOk').onclick=()=>{const v=num($('abI').value);if(isNaN(v)||!v){toast('Escribe el importe');return}A.lines.push({id:uid(),code:'',qty:1,concept:($('abC').value||'ABONO').toUpperCase(),price:-Math.abs(r2(v)),kind:'abono',inCat:false});A.saved=false;$('dAbono').hidden=true;renderLines();renderTotals()};
+$('bFree').onclick=()=>{A.lines.push({id:uid(),code:'',qty:1,concept:'',price:0,kind:'free',inCat:false});renderLines();const ins=$('lines').querySelectorAll('tr:last-child input');ins[0]&&ins[0].focus()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.dlg').forEach(d=>d.hidden=true);if(e.key==='Enter'&&e.target.closest&&e.target.closest('#lines'))e.target.blur()});
+
+/* ---------- 4. PDF ---------- */
+const fileName=()=>`ALBARAN_${pad(A.num,5)}_${(A.client.name||'CLIENTE').toUpperCase().replace(/[^A-Z0-9Ñ]+/g,'_').replace(/^_|_$/g,'')}.pdf`;
+function makePdf(){const doc=ALBPDF.render(window.jspdf.jsPDF,pdfData());return new Blob([doc.output('arraybuffer')],{type:'application/pdf'})}
+function check(){if(!A)return false;readForm();if(!A.lines.length){toast('El albarán no tiene líneas');return false}if(!A.client.name){toast('Falta el nombre del cliente');$('cName').focus();return false}return true}
+async function download(blob,name){
+  try{const dl=await window.claude?.use?.('downloads');if(dl){await dl.save({filename:name,data:blob});return true}}catch(e){if(e&&/declin|cancel|abort/i.test(String(e.code||e.message)))return false}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
+async function preview(){if(!check())return;const blob=makePdf();const pdf=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;const box=$('pvPages');box.innerHTML='';
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const vp=pg.getViewport({scale:Math.min(2,(window.devicePixelRatio||1)*1.4)});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.append(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
+  $('pvT').textContent=`Vista previa · Albarán ${pad(A.num,5)} · ${pdf.numPages} página${pdf.numPages>1?'s':''}`;$('dPrev').hidden=false}
+async function doPdf(){if(!check())return;const ok=await download(makePdf(),fileName());if(ok){toast('PDF del albarán listo');await saveAlb(true)}}
+async function doPrint(){if(!check())return;const blob=makePdf();const url=URL.createObjectURL(blob);const fr=$('prFrame');
+  try{await new Promise((ok,ko)=>{fr.onload=ok;fr.onerror=ko;fr.src=url;setTimeout(ok,1500)});fr.contentWindow.focus();fr.contentWindow.print();await saveAlb(true)}
+  catch(e){toast('Aquí no se puede imprimir directamente: se descarga el PDF para imprimirlo');await download(blob,fileName())}}
+async function doWa(){if(!check())return;const blob=makePdf();const name=fileName();const T=ALBPDF.totals(pdfData());
+  const msg=`NATHSIV TRADE S.L.\nAlbarán ${pad(A.num,5)} · ${isoToEs(A.date)}\n${A.client.name}\nTotal: ${eur(T.total)}`;
+  const file=new File([blob],name,{type:'application/pdf'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});await saveAlb(true);return}}catch(e){if(e&&e.name==='AbortError')return}
+  await download(blob,name);const tel=(A.client.tel||'').replace(/\D/g,'');const ph=tel?(tel.length===9?'34'+tel:tel):'';
+  const a=document.createElement('a');a.href=`https://wa.me/${ph}?text=${encodeURIComponent(msg+'\n(Adjunto el PDF del albarán)')}`;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();
+  toast('PDF descargado: adjúntalo en el chat de WhatsApp');await saveAlb(true)}
+$('bPrev').onclick=preview;$('bPdf').onclick=doPdf;$('bPrint').onclick=doPrint;$('bWa').onclick=doWa;$('pvPdf').onclick=doPdf;$('pvPrint').onclick=doPrint;
+$('bSave').onclick=()=>{if(check())saveAlb(false)};
+
+/* ---------- 5. GUARDAR, HISTORIAL, CLIENTES, AJUSTES ---------- */
+async function saveAlb(silent){
+  readForm();const c=A.client,cfg=CFG();
+  // cliente
+  if(!c.code&&cfg.nextCode){c.code=pad(cfg.nextCode,6);cfg.nextCode=pad(+cfg.nextCode+1,6)}
+  let cid=c.id&&Store.cache.clientes[c.id]?c.id:(Store.list('clientes').find(x=>N(x.name)===N(c.name))||{}).id;
+  const cli=await Store.put('clientes',{id:cid||uid(),name:c.name,addr:c.addr,cp:c.cp,city:c.city,phone:c.phone,prov:c.prov,addr2:c.addr2,addr3:c.addr3,code:c.code?pad(c.code,6):'',cif:c.cif,tel:c.tel,pago:c.pago,re:!!c.re});
+  c.id=cli.id;$('cCode').value=cli.code;
+  // número
+  const n=pad(A.num,5);A.num=n;$('aNum').value=n;if(+n>=+cfg.nextNum)cfg.nextNum=pad(+n+1,5);
+  await Store.setConfig(cfg);
+  const T=ALBPDF.totals(pdfData());
+  const rec={...JSON.parse(JSON.stringify(A)),total:T.total,saved:true};delete rec._info;delete rec._orderObs;
+  await Store.put('albaranes',rec);A.saved=true;fillClientSel();$('cSel').value=c.id;
+  $('saveInfo').textContent=`Guardado · ${new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}${Store.mode==='db'?'':' · solo en este navegador'}`;
+  if(!silent)toast(`Albarán ${n} guardado`);renderHist();renderCli();
+}
+function renderHist(){const q=$('hQ').value.trim().toUpperCase();
+  const L=Store.list('albaranes').filter(a=>!q||(a.client?.name||'').toUpperCase().includes(q)||String(a.num).includes(q)||(a.pedido||'').toUpperCase().includes(q)).sort((a,b)=>String(b.num).localeCompare(String(a.num))||b.upd-a.upd);
+  $('hInfo').textContent=`${Store.list('albaranes').length} albaranes`;
+  $('hList').innerHTML=L.map(a=>`<div class="it"><div><b>Nº ${esc(a.num)} · ${esc(a.client?.name||'')}</b><div class="s">${esc(isoToEs(a.date))} · ${a.lines.length} líneas${a.pedido?' · '+esc(a.pedido):''} · <span class="amt">${eur(a.total||0)}</span></div></div>
+    <div class="a"><button class="btn sm" data-hopen="${esc(a.id)}">Abrir</button><button class="btn sm" data-hdup="${esc(a.id)}">Duplicar</button><button class="btn sm" data-hpdf="${esc(a.id)}">PDF</button><button class="btn sm ghost" data-hdel="${esc(a.id)}">Eliminar</button></div></div>`).join('')||'<p class="mut">Aún no hay albaranes guardados. Se guardan al descargarlos, imprimirlos, enviarlos o al pulsar Guardar.</p>'}
+function renderCli(){const q=$('clQ').value.trim().toUpperCase();
+  const L=Store.list('clientes').filter(c=>!q||c.name.toUpperCase().includes(q)||(c.cif||'').includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  $('clInfo').textContent=`${Store.list('clientes').length} clientes`;
+  $('clList').innerHTML=L.map(c=>{const n=Store.list('albaranes').filter(a=>a.client?.id===c.id).length;return`<div class="it"><div><b>${esc(c.name)}</b><div class="s">Cód. ${esc(c.code)}${c.cif?' · CIF '+esc(c.cif):''}${c.addr?' · '+esc(c.addr):''}${c.addr2?' · '+esc(c.addr2):''}${c.re?' · R.E.':''} · ${n} albarán${n===1?'':'es'}</div></div>
+    <div class="a"><button class="btn sm" data-cnew="${esc(c.id)}">Nuevo albarán</button><button class="btn sm ghost" data-cdel="${esc(c.id)}">Eliminar</button></div></div>`}).join('')||'<p class="mut">Los clientes se guardan solos al guardar su primer albarán.</p>'}
+function confirmBox(t,b,fn){$('cfT').textContent=t;$('cfB').textContent=b;$('dConf').hidden=false;$('cfOk').onclick=async()=>{$('dConf').hidden=true;await fn()}}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab){showTab(d.tab)}
+  else if(d.hopen){const a=Store.cache.albaranes[d.hopen];WARN=[];SUG=[];showTab('nuevo');startFrom(JSON.parse(JSON.stringify(a)),`Albarán ${a.num} abierto para modificar`)}
+  else if(d.hdup){const a=JSON.parse(JSON.stringify(Store.cache.albaranes[d.hdup]));a.id=uid();a.num=CFG().nextNum;a.date=todayISO();a.saved=false;a.created=Date.now();a.lines.forEach(l=>l.id=uid());WARN=[];SUG=[];showTab('nuevo');startFrom(a,`Copia del albarán ${Store.cache.albaranes[d.hdup].num} con nuevo número y fecha de hoy`)}
+  else if(d.hpdf){const h=Store.cache.albaranes[d.hpdf];const blob=new Blob([ALBPDF.render(window.jspdf.jsPDF,pdfDataFrom(h)).output('arraybuffer')],{type:'application/pdf'});await download(blob,`ALBARAN_${pad(h.num,5)}.pdf`)}
+  else if(d.hdel){const a=Store.cache.albaranes[d.hdel];confirmBox('¿Eliminar este albarán?',`Se borrará el albarán ${a.num} de ${a.client?.name||''} del historial.`,async()=>{await Store.del('albaranes',d.hdel);renderHist();renderCli();toast('Albarán eliminado')})}
+  else if(d.cnew){const c=Store.cache.clientes[d.cnew];const a=blankAlb();a.client={...c};if(!a.client.pago)a.client.pago=CFG().pago;WARN=[];SUG=[];showTab('nuevo');startFrom(a,'')}
+  else if(d.cdel){const c=Store.cache.clientes[d.cdel];confirmBox('¿Eliminar este cliente?',`Se borrará ${c.name}. Sus albaranes del historial se conservan.`,async()=>{await Store.del('clientes',d.cdel);renderCli();fillClientSel();toast('Cliente eliminado')})}
+});
+function pdfDataFrom(a){const c=a.client||{};migrateCli(c);return{num:pad(a.num,5),date:isoToEs(a.date),pedido:a.pedido,envio:a.envio,atendio:atFmt(a.atendio),ivaPct:a.ivaPct,rePct:a.rePct,re:!!c.re,cuenta:a.cuenta,obs:a.obs,wrapConcept:!!a.wrap,client:{name:c.name,addr:c.addr,addr2:c.addr2,addr3:c.addr3,code:c.code?pad(c.code,6):'',cif:c.cif,pago:c.pago},lines:a.lines.map(l=>({code:l.code,qty:+l.qty||0,concept:l.concept,price:+l.price||0}))}}
+$('hQ').addEventListener('input',renderHist);$('clQ').addEventListener('input',renderCli);
+function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===t)));$('tNuevo').hidden=t!=='nuevo';$('tHist').hidden=t!=='hist';$('tCli').hidden=t!=='cli';$('tAj').hidden=t!=='aj';
+  if(t==='hist')renderHist();if(t==='cli')renderCli();if(t==='aj'){const c=CFG();$('sNum').value=c.nextNum;$('sCode').value=c.nextCode;$('sAt').value=c.atendio;$('sIva').value=String(c.iva).replace('.',',');$('sRe').value=String(c.re).replace('.',',');$('sPago').value=c.pago}}
+$('bAj').onclick=async()=>{const iv=num($('sIva').value),re=num($('sRe').value);await Store.setConfig({...CFG(),nextNum:pad($('sNum').value||1,5),nextCode:$('sCode').value.trim()?pad($('sCode').value,6):'',atendio:$('sAt').value,iva:isNaN(iv)?21:iv,re:isNaN(re)?5.2:re,pago:$('sPago').value.trim()});$('stInfo').textContent='Ajustes guardados';toast('Ajustes guardados')};
+
+/* arranque */
+window.__ALB={get A(){return A},parseOrder,pdfItems,orderToAlb,makePdf,Store,CAT,loadOrder,saveAlb};
+loadCat().catch(e=>toast('No se pudo cargar el catálogo'));
+addEventListener('resize',()=>{if(A)renderHead()});
+Store.init().then(()=>{fillClientSel();renderHist();renderCli();$('editInfo').textContent=Store.mode==='db'?'Clientes e historial guardados en tu cuenta':'Clientes e historial guardados en este navegador'});
+}
+</script>
+</body>
+</html>
